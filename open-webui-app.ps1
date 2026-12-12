@@ -8,7 +8,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Open WebUI" Width="680" Height="380" ResizeMode="CanMinimize"
+        Title="Open WebUI" Width="680" Height="410" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Background="#232A3B" Foreground="White" FontSize="14"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
   <Window.Resources>
@@ -35,6 +35,25 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
         </Setter.Value>
       </Setter>
     </Style>
+    <Style TargetType="PasswordBox">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="#2E374D"/>
+      <Setter Property="CaretBrush" Value="White"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="PasswordBox">
+            <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="#56627F" BorderThickness="1.5" CornerRadius="4">
+              <ScrollViewer x:Name="PART_ContentHost"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#8FB4FF"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="132"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -56,15 +75,36 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
         </TextBlock>
       </StackPanel>
     </Grid>
-    <StackPanel Grid.Row="1" Margin="28,0" VerticalAlignment="Center">
+    <StackPanel x:Name="MainText" Grid.Row="1" Margin="28,0" VerticalAlignment="Center">
       <TextBlock x:Name="Status" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
       <TextBlock x:Name="Detail" Foreground="#B9C3DA" TextWrapping="Wrap" Margin="0,4,0,0"/>
     </StackPanel>
-    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="28,0,28,26">
+    <StackPanel x:Name="MainButtons" Grid.Row="2" Orientation="Horizontal" Margin="28,0,28,26">
       <Button x:Name="Open" Content="Open in browser" Background="White" Foreground="#151A27" IsEnabled="False"/>
       <Button x:Name="Toggle" Content="Stop Open WebUI" IsEnabled="False"/>
       <Button x:Name="Password" Content="Change password" IsEnabled="False"/>
     </StackPanel>
+
+    <Grid x:Name="PasswordView" Grid.Row="1" Grid.RowSpan="2" Margin="28,18,28,26" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <TextBlock Text="Change password" FontSize="18" FontWeight="SemiBold"/>
+      <Grid Grid.Row="1" Margin="0,10,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="New password" FontSize="12" Foreground="#B9C3DA" Margin="0,0,0,4"/>
+          <PasswordBox x:Name="First" MaxLength="72" AutomationProperties.Name="New password"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Text="Same password again" FontSize="12" Foreground="#B9C3DA" Margin="0,0,0,4"/>
+          <PasswordBox x:Name="Second" MaxLength="72" AutomationProperties.Name="Same password again"/>
+        </StackPanel>
+      </Grid>
+      <TextBlock x:Name="Hint" Grid.Row="2" FontSize="12" Foreground="#B9C3DA" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      <StackPanel Grid.Row="3" Orientation="Horizontal">
+        <Button x:Name="Save" Content="Save password" Background="White" Foreground="#151A27"/>
+        <Button x:Name="Cancel" Content="Cancel"/>
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>
 '@
@@ -102,6 +142,16 @@ $stopCode = {
     else { $queue.Enqueue(@{ Type = 'error'; Text = 'Open WebUI could not be stopped. Check it in Docker Desktop.' }) }
 }
 
+# The password goes through the standard input, so it never appears in a command line
+$passwordCode = {
+    param($queue, $file, $encoded)
+    docker cp $file open-webui:/tmp/change_password.py 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { $queue.Enqueue(@{ Type = 'password-error'; Text = 'Open WebUI could not be reached. Check that it is running.' }); return }
+    $answer = $encoded | docker exec -i open-webui python /tmp/change_password.py --stdin 2>&1 | Select-Object -Last 1
+    if ($LASTEXITCODE -eq 0) { $queue.Enqueue(@{ Type = 'password-saved' }) }
+    else { $queue.Enqueue(@{ Type = 'password-error'; Text = "$answer" }) }
+}
+
 function Start-Work([scriptblock]$Code, [object[]]$Arguments) {
     $ps = [powershell]::Create()
     [void]$ps.AddScript($Code.ToString())
@@ -122,6 +172,35 @@ function Set-Screen([string]$Status, [string]$Detail, [bool]$Busy) {
 function Start-WebUI {
     Set-Screen "Starting Open WebUI$dots" 'This can take a minute or two if Docker Desktop is closed.' $true
     Start-Work $startCode @($queue, (Join-Path $PSScriptRoot 'common.ps1'), $address)
+}
+
+function Show-PasswordView([bool]$Visible) {
+    $ui.First.Clear(); $ui.Second.Clear()
+    $ui.PasswordView.Visibility = if ($Visible) { 'Visible' } else { 'Collapsed' }
+    $ui.MainText.Visibility = if ($Visible) { 'Collapsed' } else { 'Visible' }
+    $ui.MainButtons.Visibility = $ui.MainText.Visibility
+    Set-Hint 'Use at least 8 characters. Your conversations are kept.' $false
+    if ($Visible) { [void]$ui.First.Focus() } else { [void]$ui.Password.Focus() }
+}
+
+function Set-Hint([string]$Text, [bool]$Failed) {
+    $ui.Hint.Text = $Text
+    $ui.Hint.Foreground = if ($Failed) { '#FFB4A8' } else { '#B9C3DA' }
+}
+
+function Set-PasswordBusy([bool]$Busy) {
+    $state.Busy = $Busy
+    foreach ($name in 'First', 'Second', 'Save', 'Cancel') { $ui[$name].IsEnabled = -not $Busy }
+}
+
+function Save-Password {
+    $bytes = [Text.Encoding]::UTF8.GetBytes($ui.First.Password)
+    if ($ui.First.Password.Length -lt 8) { Set-Hint 'This password is too short. Use at least 8 characters.' $true; [void]$ui.First.Focus(); return }
+    if ($bytes.Length -gt 72) { Set-Hint 'This password is too long. Use 72 characters or fewer, accents count double.' $true; [void]$ui.First.Focus(); return }
+    if ($ui.First.Password -cne $ui.Second.Password) { Set-Hint 'The two passwords are different. Type the second one again.' $true; $ui.Second.Clear(); [void]$ui.Second.Focus(); return }
+    Set-PasswordBusy $true
+    Set-Hint "Saving your new password$dots" $false
+    Start-Work $passwordCode @($queue, (Join-Path $PSScriptRoot 'change_password.py'), [Convert]::ToBase64String($bytes))
 }
 
 # The O of the logo sends out rings, and the I closes the pattern; the rings light up while Open WebUI starts
@@ -150,7 +229,7 @@ function Update-Rings {
 
 try {
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
-    foreach ($name in 'Rings', 'Logo', 'Status', 'Detail', 'Open', 'Toggle', 'Password') { $ui[$name] = $window.FindName($name) }
+    foreach ($name in 'Rings', 'Logo', 'Status', 'Detail', 'Open', 'Toggle', 'Password', 'MainText', 'MainButtons', 'PasswordView', 'First', 'Second', 'Hint', 'Save', 'Cancel') { $ui[$name] = $window.FindName($name) }
     $fonts = New-Object System.Uri ((Join-Path $PSScriptRoot 'assets\fonts') + '\')
     $window.FontFamily = New-Object Windows.Media.FontFamily $fonts, './#Poppins, Segoe UI'
     $logo = Join-Path $PSScriptRoot 'open-webui.ico'
@@ -169,9 +248,13 @@ try {
         }
         else { $state.OpenBrowser = $true; Start-WebUI }
     })
-    $ui.Password.Add_Click({
-        $shell = (Get-Process -Id $PID).Path
-        Start-Process $shell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'change-password.ps1')`""
+    $ui.Password.Add_Click({ Show-PasswordView $true })
+    $ui.Cancel.Add_Click({ Show-PasswordView $false })
+    $ui.Save.Add_Click({ Save-Password })
+    $ui.PasswordView.Add_PreviewKeyDown({
+        if ($state.Busy) { return }
+        if ($_.Key -eq 'Escape') { $_.Handled = $true; Show-PasswordView $false }
+        elseif ($_.Key -eq 'Return' -and $_.OriginalSource -is [Windows.Controls.PasswordBox]) { $_.Handled = $true; Save-Password }
     })
 
     $timer = New-Object Windows.Threading.DispatcherTimer
@@ -186,6 +269,12 @@ try {
                     if ($state.OpenBrowser) { Start-Process $address }
                 }
                 'stopped' { $state.Running = $false; Set-Screen 'Open WebUI is stopped' 'Docker Desktop is still open. Quit it from its icon near the clock to free more memory.' $false }
+                'password-saved' {
+                    Set-PasswordBusy $false
+                    Show-PasswordView $false
+                    Set-Screen 'Password changed' 'Sign in to Open WebUI with your new password.' $false
+                }
+                'password-error' { Set-PasswordBusy $false; Set-Hint $message.Text $true }
                 'error' { Set-Screen 'Something needs your attention' $message.Text $false }
             }
         }

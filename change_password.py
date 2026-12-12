@@ -1,3 +1,4 @@
+import base64
 import getpass
 import os
 import sqlite3
@@ -18,6 +19,8 @@ print("Account:", email)
 
 if TEST:
     first = second = TEST
+elif "--stdin" in sys.argv:
+    first = second = base64.b64decode(sys.stdin.readline().strip()).decode()
 else:
     first = getpass.getpass("New password (nothing is displayed, this is normal): ")
     second = getpass.getpass("Confirm the password: ")
