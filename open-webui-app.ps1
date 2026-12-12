@@ -3,6 +3,8 @@
 # Keep this file in plain ASCII: PowerShell 5.1 misreads accents and symbols in files saved without a BOM.
 param([switch]$NoBrowser)
 
+. (Join-Path $PSScriptRoot 'window.ps1')
+Enable-SharpDisplay
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
 [xml]$xaml = @'
@@ -232,11 +234,12 @@ try {
     foreach ($name in 'Rings', 'Logo', 'Status', 'Detail', 'Open', 'Toggle', 'Password', 'MainText', 'MainButtons', 'PasswordView', 'First', 'Second', 'Hint', 'Save', 'Cancel') { $ui[$name] = $window.FindName($name) }
     $fonts = New-Object System.Uri ((Join-Path $PSScriptRoot 'assets\fonts') + '\')
     $window.FontFamily = New-Object Windows.Media.FontFamily $fonts, './#Poppins, Segoe UI'
-    $logo = Join-Path $PSScriptRoot 'open-webui.ico'
+    $logo = Join-Path $PSScriptRoot 'assets\open-webui.ico'
     if (Test-Path -LiteralPath $logo) {
-        $image = New-Object Windows.Media.Imaging.BitmapImage (New-Object System.Uri $logo)
+        $frame = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object System.Uri $logo))
+        $image = $frame.Decoder.Frames | Sort-Object PixelWidth | Select-Object -Last 1
         $ui.Logo.Source = $image
-        $window.Icon = $image
+        $window.Icon = $frame
     }
     Initialize-Rings
 
@@ -281,6 +284,10 @@ try {
         Update-Rings
         foreach ($job in @($jobs)) { if ($job.Handle.IsCompleted) { $job.Shell.Dispose(); $jobs.Remove($job) } }
     })
+    if (Test-Path -LiteralPath $logo) {
+        $window.Add_SourceInitialized({ Set-SharpIcon $window $logo })
+        $window.Add_DpiChanged({ Set-SharpIcon $window $logo })
+    }
     $window.Add_ContentRendered({ $timer.Start(); Start-WebUI })
     [void]$window.ShowDialog()
     $timer.Stop()
