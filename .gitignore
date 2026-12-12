@@ -1,0 +1,3 @@
+# Copies of the Open WebUI database
+*.db
+*.before-password-change-*
