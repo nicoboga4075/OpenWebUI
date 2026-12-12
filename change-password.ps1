@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+# Works with Windows PowerShell 5.1 and PowerShell 7.
 
 $Host.UI.RawUI.WindowTitle = 'Open WebUI - change password'
 . "$PSScriptRoot\common.ps1"
