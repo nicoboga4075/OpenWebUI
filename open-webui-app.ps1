@@ -84,7 +84,12 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
     <StackPanel x:Name="MainButtons" Grid.Row="2" Orientation="Horizontal" Margin="28,0,28,26">
       <Button x:Name="Open" Content="Open in browser" Background="White" Foreground="#151A27" IsEnabled="False"/>
       <Button x:Name="Toggle" Content="Stop Open WebUI" IsEnabled="False"/>
-      <Button x:Name="Password" Content="Change password" IsEnabled="False"/>
+      <Button x:Name="Password" IsEnabled="False" AutomationProperties.Name="Change password">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" FontWeight="Normal" Margin="0,0,9,0" VerticalAlignment="Center"/>
+          <TextBlock Text="Change password" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
     </StackPanel>
 
     <Grid x:Name="PasswordView" Grid.Row="1" Grid.RowSpan="2" Margin="28,18,28,26" Visibility="Collapsed">
