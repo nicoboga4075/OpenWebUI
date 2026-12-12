@@ -238,7 +238,7 @@ try {
     foreach ($name in 'Rings', 'Logo', 'Status', 'Detail', 'Open', 'Toggle', 'Password', 'MainText', 'MainButtons', 'PasswordView', 'First', 'Second', 'Hint', 'Save', 'Cancel') { $ui[$name] = $window.FindName($name) }
     $fonts = New-Object System.Uri ((Join-Path $PSScriptRoot 'assets\fonts') + '\')
     $window.FontFamily = New-Object Windows.Media.FontFamily $fonts, './#Poppins, Segoe UI'
-    $logo = Join-Path $PSScriptRoot 'assets\open-webui.ico'
+    $logo = Join-Path $PSScriptRoot 'assets\open-webui-icon.ico'
     if (Test-Path -LiteralPath $logo) {
         $frame = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object System.Uri $logo))
         $image = $frame.Decoder.Frames | Sort-Object PixelWidth | Select-Object -Last 1
