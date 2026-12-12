@@ -26,7 +26,10 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="4" BorderThickness="2" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock x:Name="Glyph" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" FontWeight="Normal" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.85"/></Trigger>
@@ -82,14 +85,9 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
       <TextBlock x:Name="Detail" Foreground="#B9C3DA" TextWrapping="Wrap" Margin="0,4,0,0"/>
     </StackPanel>
     <StackPanel x:Name="MainButtons" Grid.Row="2" Orientation="Horizontal" Margin="28,0,28,26">
-      <Button x:Name="Open" Content="Open in browser" Background="White" Foreground="#151A27" IsEnabled="False"/>
-      <Button x:Name="Toggle" Content="Stop Open WebUI" IsEnabled="False"/>
-      <Button x:Name="Password" IsEnabled="False" AutomationProperties.Name="Change password">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" FontWeight="Normal" Margin="0,0,9,0" VerticalAlignment="Center"/>
-          <TextBlock Text="Change password" VerticalAlignment="Center"/>
-        </StackPanel>
-      </Button>
+      <Button x:Name="Open" Tag="&#xE774;" Content="Open in browser" Background="White" Foreground="#151A27" IsEnabled="False"/>
+      <Button x:Name="Toggle" Tag="&#xE71A;" Content="Stop Open WebUI" IsEnabled="False"/>
+      <Button x:Name="Password" Tag="&#xE72E;" Content="Change password" IsEnabled="False"/>
     </StackPanel>
 
     <Grid x:Name="PasswordView" Grid.Row="1" Grid.RowSpan="2" Margin="28,18,28,26" Visibility="Collapsed">
@@ -108,8 +106,8 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
       </Grid>
       <TextBlock x:Name="Hint" Grid.Row="2" FontSize="12" Foreground="#B9C3DA" TextWrapping="Wrap" VerticalAlignment="Center"/>
       <StackPanel Grid.Row="3" Orientation="Horizontal">
-        <Button x:Name="Save" Content="Save password" Background="White" Foreground="#151A27"/>
-        <Button x:Name="Cancel" Content="Cancel"/>
+        <Button x:Name="Save" Tag="&#xE74E;" Content="Save password" Background="White" Foreground="#151A27"/>
+        <Button x:Name="Cancel" Tag="&#xE711;" Content="Cancel"/>
       </StackPanel>
     </Grid>
   </Grid>
@@ -173,6 +171,7 @@ function Set-Screen([string]$Status, [string]$Detail, [bool]$Busy) {
     $ui.Open.IsEnabled = $state.Running -and -not $Busy
     $ui.Password.IsEnabled = $state.Running -and -not $Busy
     $ui.Toggle.IsEnabled = -not $Busy
+    $ui.Toggle.Tag = [string][char]$(if ($state.Running) { 0xE71A } else { 0xE768 })  # stop or play
     $ui.Toggle.Content = if ($state.Running) { 'Stop Open WebUI' } else { 'Start Open WebUI' }
 }
 
