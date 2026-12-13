@@ -81,10 +81,13 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
         </TextBlock>
       </StackPanel>
     </Grid>
-    <StackPanel x:Name="MainText" Grid.Row="1" Margin="28,0" VerticalAlignment="Center">
-      <TextBlock x:Name="Status" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
-      <TextBlock x:Name="Detail" Foreground="#B9C3DA" TextWrapping="Wrap" Margin="0,4,0,0"/>
-    </StackPanel>
+    <DockPanel x:Name="MainText" Grid.Row="1" Margin="28,0" VerticalAlignment="Center">
+      <TextBlock x:Name="StatusIcon" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Margin="0,0,16,0" VerticalAlignment="Center"/>
+      <StackPanel>
+        <TextBlock x:Name="Status" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Detail" Foreground="#B9C3DA" TextWrapping="Wrap" Margin="0,4,0,0"/>
+      </StackPanel>
+    </DockPanel>
     <StackPanel x:Name="MainButtons" Grid.Row="2" Orientation="Horizontal" Margin="28,0,28,26">
       <Button x:Name="Open" Tag="&#xE774;" Content="Open in browser" Background="White" Foreground="#151A27" IsEnabled="False"/>
       <Button x:Name="Toggle" Tag="&#xE71A;" Content="Stop Open WebUI" IsEnabled="False"/>
@@ -93,7 +96,10 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
     <Grid x:Name="PasswordView" Grid.Row="1" Grid.RowSpan="2" Margin="28,18,28,26" Visibility="Collapsed">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <TextBlock Text="Change password" FontSize="18" FontWeight="SemiBold"/>
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="#B9C3DA" Margin="0,0,10,0" VerticalAlignment="Center"/>
+        <TextBlock Text="Change password" FontSize="18" FontWeight="SemiBold"/>
+      </StackPanel>
       <Grid Grid.Row="1" Margin="0,10,0,0">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <StackPanel>
@@ -105,7 +111,10 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
           <PasswordBox x:Name="Second" MaxLength="72" AutomationProperties.Name="Same password again"/>
         </StackPanel>
       </Grid>
-      <TextBlock x:Name="Hint" Grid.Row="2" FontSize="12" Foreground="#B9C3DA" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      <DockPanel Grid.Row="2" VerticalAlignment="Center">
+        <TextBlock x:Name="HintIcon" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+        <TextBlock x:Name="Hint" FontSize="12" Foreground="#B9C3DA" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel>
       <StackPanel Grid.Row="3" Orientation="Horizontal">
         <Button x:Name="Save" Tag="&#xE74E;" Content="Save password" Background="White" Foreground="#151A27"/>
         <Button x:Name="Cancel" Tag="&#xE711;" Content="Cancel"/>
@@ -122,6 +131,7 @@ $rings = New-Object System.Collections.ArrayList
 $state = @{ Busy = $false; Running = $false; Tick = 0 }
 $address = 'http://localhost:3000'
 $dots = [string][char]0x2026
+$common = Join-Path $PSScriptRoot 'common.ps1'
 
 # Runs in the background so that the window never freezes, and answers through the queue
 $startCode = {
@@ -130,7 +140,8 @@ $startCode = {
     try {
         . $common
         Start-DockerEngine
-        docker start open-webui 2>&1 | Out-Null
+        $answer = "$(docker start open-webui 2>&1)"
+        if ($LASTEXITCODE -ne 0 -and $answer -match 'No such container') { throw 'The open-webui container no longer exists. Create it again in Docker Desktop.' }
         if ($LASTEXITCODE -ne 0) { throw 'The open-webui container could not start. Check it in Docker Desktop.' }
         $ready = $false
         for ($i = 0; $i -lt 90 -and -not $ready; $i++) {
@@ -139,25 +150,32 @@ $startCode = {
         if (-not $ready) { throw "Open WebUI started but does not answer on $address. Wait a minute, then start it again." }
         $queue.Enqueue(@{ Type = 'running' })
     }
-    catch { $queue.Enqueue(@{ Type = 'error'; Text = $_.Exception.Message }) }
+    catch { $problem = Resolve-Problem $_; $problem.Type = 'error'; $queue.Enqueue($problem) }
 }
 $stopCode = {
-    param($queue)
-    docker stop open-webui 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { $queue.Enqueue(@{ Type = 'stopped' }) }
-    else { $queue.Enqueue(@{ Type = 'error'; Text = 'Open WebUI could not be stopped. Check it in Docker Desktop.' }) }
+    param($queue, $common)
+    try {
+        . $common
+        docker stop open-webui 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Open WebUI could not be stopped. Check it in Docker Desktop.' }
+        $queue.Enqueue(@{ Type = 'stopped' })
+    }
+    catch { $problem = Resolve-Problem $_; $problem.Type = 'error'; $queue.Enqueue($problem) }
 }
 
 # The password goes through the standard input, so it never appears in a command line
 $passwordCode = {
-    param($queue, $file, $encoded)
-    docker cp $file open-webui:/tmp/change_password.py 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { $queue.Enqueue(@{ Type = 'password-error'; Text = 'Open WebUI could not be reached. Check that it is running.' }); return }
-    $answer = $encoded | docker exec -i open-webui python /tmp/change_password.py --stdin 2>&1 | Select-Object -Last 1
-    if ($LASTEXITCODE -eq 0) { $queue.Enqueue(@{ Type = 'password-saved' }) }
-    else { $queue.Enqueue(@{ Type = 'password-error'; Text = "$answer" }) }
+    param($queue, $common, $file, $encoded)
+    try {
+        . $common
+        docker cp $file open-webui:/tmp/change_password.py 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Open WebUI could not be reached. Check in Docker Desktop that it is running.' }
+        $answer = $encoded | docker exec -i open-webui python /tmp/change_password.py --stdin 2>&1 | Select-Object -Last 1
+        if ($LASTEXITCODE -ne 0) { throw "$answer" }
+        $queue.Enqueue(@{ Type = 'password-saved' })
+    }
+    catch { $problem = Resolve-Problem $_; $problem.Type = 'password-error'; $queue.Enqueue($problem) }
 }
-
 function Start-Work([scriptblock]$Code, [object[]]$Arguments) {
     $ps = [powershell]::Create()
     [void]$ps.AddScript($Code.ToString())
@@ -165,20 +183,24 @@ function Start-Work([scriptblock]$Code, [object[]]$Arguments) {
     [void]$jobs.Add(@{ Shell = $ps; Handle = $ps.BeginInvoke() })
 }
 
-function Set-Screen([string]$Status, [string]$Detail, [bool]$Busy) {
+# $Kind chooses the icon: ok, busy, stopped, or the kind of problem
+function Set-Screen([string]$Status, [string]$Detail, [string]$Kind) {
+    $failed = $Kind -notin 'ok', 'busy', 'stopped'
     $ui.Status.Text = $Status
     $ui.Detail.Text = $Detail
-    $state.Busy = $Busy
-    $ui.Open.IsEnabled = $state.Running -and -not $Busy
-    $ui.Password.IsEnabled = $state.Running -and -not $Busy
-    $ui.Toggle.IsEnabled = -not $Busy
-    $ui.Toggle.Tag = [string][char]$(if ($state.Running) { 0xE71A } else { 0xE768 })  # stop or play
-    $ui.Toggle.Content = if ($state.Running) { 'Stop Open WebUI' } else { 'Start Open WebUI' }
+    $ui.StatusIcon.Text = Get-StatusGlyph $Kind
+    $ui.StatusIcon.Foreground = if ($failed) { '#FFB4A8' } elseif ($Kind -eq 'ok') { '#5FE39A' } else { '#B9C3DA' }
+    $state.Busy = $Kind -eq 'busy'
+    $ui.Open.IsEnabled = $state.Running -and -not $state.Busy
+    $ui.Password.IsEnabled = $state.Running -and -not $state.Busy
+    $ui.Toggle.IsEnabled = -not $state.Busy
+    # Stop, try again, or play
+    $ui.Toggle.Tag = [string][char]$(if ($state.Running) { 0xE71A } elseif ($failed) { 0xE72C } else { 0xE768 })
+    $ui.Toggle.Content = if ($state.Running) { 'Stop Open WebUI' } elseif ($failed) { 'Try again' } else { 'Start Open WebUI' }
 }
-
 function Start-WebUI {
-    Set-Screen "Starting Open WebUI$dots" 'This can take a minute or two if Docker Desktop is closed.' $true
-    Start-Work $startCode @($queue, (Join-Path $PSScriptRoot 'common.ps1'), $address)
+    Set-Screen "Starting Open WebUI$dots" 'This can take a minute or two if Docker Desktop is closed.' 'busy'
+    Start-Work $startCode @($queue, $common, $address)
 }
 
 function Show-PasswordView([bool]$Visible) {
@@ -186,15 +208,17 @@ function Show-PasswordView([bool]$Visible) {
     $ui.PasswordView.Visibility = if ($Visible) { 'Visible' } else { 'Collapsed' }
     $ui.MainText.Visibility = if ($Visible) { 'Collapsed' } else { 'Visible' }
     $ui.MainButtons.Visibility = $ui.MainText.Visibility
-    Set-Hint 'Use at least 8 characters. Your conversations are kept.' $false
+    Set-Hint 'Use at least 8 characters. Your conversations are kept.' 'info'
     if ($Visible) { [void]$ui.First.Focus() } else { [void]$ui.Password.Focus() }
 }
 
-function Set-Hint([string]$Text, [bool]$Failed) {
+function Set-Hint([string]$Text, [string]$Kind) {
+    $failed = $Kind -notin 'info', 'busy'
     $ui.Hint.Text = $Text
-    $ui.Hint.Foreground = if ($Failed) { '#FFB4A8' } else { '#B9C3DA' }
+    $ui.HintIcon.Text = Get-StatusGlyph $Kind
+    $ui.Hint.Foreground = if ($failed) { '#FFB4A8' } else { '#B9C3DA' }
+    $ui.HintIcon.Foreground = $ui.Hint.Foreground
 }
-
 function Set-PasswordBusy([bool]$Busy) {
     $state.Busy = $Busy
     foreach ($name in 'First', 'Second', 'Save', 'Cancel') { $ui[$name].IsEnabled = -not $Busy }
@@ -202,12 +226,12 @@ function Set-PasswordBusy([bool]$Busy) {
 
 function Save-Password {
     $bytes = [Text.Encoding]::UTF8.GetBytes($ui.First.Password)
-    if ($ui.First.Password.Length -lt 8) { Set-Hint 'This password is too short. Use at least 8 characters.' $true; [void]$ui.First.Focus(); return }
-    if ($bytes.Length -gt 72) { Set-Hint 'This password is too long. Use 72 characters or fewer, accents count double.' $true; [void]$ui.First.Focus(); return }
-    if ($ui.First.Password -cne $ui.Second.Password) { Set-Hint 'The two passwords are different. Type the second one again.' $true; $ui.Second.Clear(); [void]$ui.Second.Focus(); return }
+    if ($ui.First.Password.Length -lt 8) { Set-Hint 'This password is too short. Use at least 8 characters.' 'warning'; [void]$ui.First.Focus(); return }
+    if ($bytes.Length -gt 72) { Set-Hint 'This password is too long. Use 72 characters or fewer, accents count double.' 'warning'; [void]$ui.First.Focus(); return }
+    if ($ui.First.Password -cne $ui.Second.Password) { Set-Hint 'The two passwords are different. Type the second one again.' 'warning'; $ui.Second.Clear(); [void]$ui.Second.Focus(); return }
     Set-PasswordBusy $true
-    Set-Hint "Saving your new password$dots" $false
-    Start-Work $passwordCode @($queue, (Join-Path $PSScriptRoot 'change_password.py'), [Convert]::ToBase64String($bytes))
+    Set-Hint "Saving your new password$dots" 'busy'
+    Start-Work $passwordCode @($queue, $common, (Join-Path $PSScriptRoot 'change_password.py'), [Convert]::ToBase64String($bytes))
 }
 
 # The O of the logo sends out rings, and the I closes the pattern; the rings light up while Open WebUI starts
@@ -236,7 +260,7 @@ function Update-Rings {
 
 try {
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
-    foreach ($name in 'Rings', 'Logo', 'Status', 'Detail', 'Open', 'Toggle', 'Password', 'MainText', 'MainButtons', 'PasswordView', 'First', 'Second', 'Hint', 'Save', 'Cancel') { $ui[$name] = $window.FindName($name) }
+    foreach ($name in 'Rings', 'Logo', 'StatusIcon', 'Status', 'Detail', 'Open', 'Toggle', 'Password', 'MainText', 'MainButtons', 'PasswordView', 'First', 'Second', 'HintIcon', 'Hint', 'Save', 'Cancel') { $ui[$name] = $window.FindName($name) }
     $fonts = New-Object System.Uri ((Join-Path $PSScriptRoot 'assets\fonts') + '\')
     $window.FontFamily = New-Object Windows.Media.FontFamily $fonts, './#Poppins, Segoe UI'
     $logo = Join-Path $PSScriptRoot 'assets\open-webui-icon.ico'
@@ -251,8 +275,8 @@ try {
     $ui.Open.Add_Click({ Start-Process $address })
     $ui.Toggle.Add_Click({
         if ($state.Running) {
-            Set-Screen "Stopping Open WebUI$dots" 'Your account and conversations are kept.' $true
-            Start-Work $stopCode (, $queue)
+            Set-Screen "Stopping Open WebUI$dots" 'Your account and conversations are kept.' 'busy'
+            Start-Work $stopCode @($queue, $common)
         }
         else { Start-WebUI }
     })
@@ -273,16 +297,19 @@ try {
             switch ($message.Type) {
                 'running' {
                     $state.Running = $true
-                    Set-Screen 'Open WebUI is running' 'You can close this window: Open WebUI keeps running until you stop it.' $false
+                    Set-Screen 'Open WebUI is running' 'You can close this window: Open WebUI keeps running until you stop it.' 'ok'
                 }
-                'stopped' { $state.Running = $false; Set-Screen 'Open WebUI is stopped' 'Docker Desktop is still open. Quit it from its icon near the clock to free more memory.' $false }
+                'stopped' { $state.Running = $false; Set-Screen 'Open WebUI is stopped' 'Docker Desktop is still open. Quit it from its icon near the clock to free more memory.' 'stopped' }
                 'password-saved' {
                     Set-PasswordBusy $false
                     Show-PasswordView $false
-                    Set-Screen 'Password changed' 'Sign in to Open WebUI with your new password.' $false
+                    Set-Screen 'Password changed' 'Sign in to Open WebUI with your new password.' 'ok'
                 }
-                'password-error' { Set-PasswordBusy $false; Set-Hint $message.Text $true }
-                'error' { Set-Screen 'Something needs your attention' $message.Text $false }
+                'password-error' { Set-PasswordBusy $false; Set-Hint $message.Text $message.Kind }
+                'error' {
+                    $title = switch ($message.Kind) { 'docker' { 'Docker is not available' } 'disk' { 'The disk is full' } default { 'Something needs your attention' } }
+                    Set-Screen $title $message.Text $message.Kind
+                }
             }
         }
         Update-Rings
