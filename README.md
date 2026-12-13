@@ -81,6 +81,10 @@ It works only if there is exactly one account, otherwise it changes nothing. The
 - Font: [Poppins](https://fonts.google.com/specimen/Poppins) (SIL Open Font License, [license](assets/fonts/OFL.txt)).
 - Logos and names are trademarks of their owners. They only identify the products.
 
+## License
+
+The code is under the [MIT License](LICENSE). It does not cover the font and the logos, see [Credits](#credits).
+
 ## More
 
 [SECURITY.md](SECURITY.md) | [CONTRIBUTING.md](CONTRIBUTING.md) | [AGENTS.md](AGENTS.md)
