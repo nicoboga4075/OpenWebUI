@@ -41,7 +41,7 @@ cd OpenWebUI
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\open-webui-app.ps1
 ```
 
-With Windows PowerShell 5.1, replace `pwsh` with `powershell`. A second launch brings the open window to the front.
+With Windows PowerShell 5.1, replace `pwsh` with `powershell`. With Node.js, `npm start` (or `npm run start:ps5`) runs the same command. A second launch brings the open window to the front.
 
 ### Desktop shortcut
 

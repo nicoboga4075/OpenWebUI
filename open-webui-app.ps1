@@ -2,6 +2,9 @@
 # Works with Windows PowerShell 5.1 and PowerShell 7.
 # Keep this file in plain ASCII: PowerShell 5.1 misreads accents and symbols in files saved without a BOM.
 
+# The version of this window, as on its GitHub release: the one of package.json
+$appVersion = (Get-Content -Raw (Join-Path $PSScriptRoot 'package.json') | ConvertFrom-Json).version
+
 . (Join-Path $PSScriptRoot 'window.ps1')
 $signal = Get-FirstWindowSignal 'OpenWebUI'
 if (-not $signal) { exit 0 }  # already open: that window comes to the front
@@ -79,6 +82,9 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
             </LinearGradientBrush>
           </TextBlock.OpacityMask>
         </TextBlock>
+        <Border x:Name="VersionChip" Margin="16,0,0,0" VerticalAlignment="Center" CornerRadius="10" BorderThickness="1" BorderBrush="#3A4560" Padding="9,2,9,3">
+          <TextBlock x:Name="AppVersion" FontSize="12" FontWeight="Medium" Foreground="#B9C3DA"/>
+        </Border>
       </StackPanel>
     </Grid>
     <DockPanel x:Name="MainText" Grid.Row="1" Margin="28,0" VerticalAlignment="Center">
@@ -260,7 +266,7 @@ function Update-Rings {
 
 try {
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
-    foreach ($name in 'Rings', 'Logo', 'StatusIcon', 'Status', 'Detail', 'Open', 'Toggle', 'Password', 'MainText', 'MainButtons', 'PasswordView', 'First', 'Second', 'HintIcon', 'Hint', 'Save', 'Cancel') { $ui[$name] = $window.FindName($name) }
+    foreach ($name in 'Rings', 'Logo', 'VersionChip', 'AppVersion', 'StatusIcon', 'Status', 'Detail', 'Open', 'Toggle', 'Password', 'MainText', 'MainButtons', 'PasswordView', 'First', 'Second', 'HintIcon', 'Hint', 'Save', 'Cancel') { $ui[$name] = $window.FindName($name) }
     $fonts = New-Object System.Uri ((Join-Path $PSScriptRoot 'assets\fonts') + '\')
     $window.FontFamily = New-Object Windows.Media.FontFamily $fonts, './#Poppins, Segoe UI'
     $logo = Join-Path $PSScriptRoot 'assets\open-webui-icon.ico'
@@ -271,6 +277,8 @@ try {
         $window.Icon = $frame
     }
     Initialize-Rings
+    $ui.AppVersion.Text = "v$appVersion"
+    $ui.VersionChip.ToolTip = "Open WebUI window, version $appVersion"
 
     $ui.Open.Add_Click({ Start-Process $address })
     $ui.Toggle.Add_Click({

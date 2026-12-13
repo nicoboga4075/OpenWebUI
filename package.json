@@ -1,0 +1,17 @@
+{
+  "name": "open-webui",
+  "version": "1.0.0",
+  "description": "A small Windows window that installs, starts, stops, updates and backs up Open WebUI, the chat interface for AI models, when it runs in a Docker container.",
+  "private": true,
+  "license": "MIT",
+  "author": "nicoboga4075",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicoboga4075/OpenWebUI.git"
+  },
+  "homepage": "https://github.com/nicoboga4075/OpenWebUI#readme",
+  "scripts": {
+    "start": "pwsh -NoProfile -ExecutionPolicy Bypass -File open-webui-app.ps1",
+    "start:ps5": "powershell -NoProfile -ExecutionPolicy Bypass -File open-webui-app.ps1"
+  }
+}
