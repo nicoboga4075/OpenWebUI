@@ -1,7 +1,6 @@
-# Open WebUI: a small window that starts Open WebUI, opens it in the browser and stops it.
+# Open WebUI: a small window that starts and stops Open WebUI. The browser opens only with the "Open in browser" button.
 # Works with Windows PowerShell 5.1 and PowerShell 7.
 # Keep this file in plain ASCII: PowerShell 5.1 misreads accents and symbols in files saved without a BOM.
-param([switch]$NoBrowser)
 
 . (Join-Path $PSScriptRoot 'window.ps1')
 Enable-SharpDisplay
@@ -118,7 +117,7 @@ $ui = @{}
 $queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
 $jobs = New-Object System.Collections.ArrayList
 $rings = New-Object System.Collections.ArrayList
-$state = @{ Busy = $false; Running = $false; Tick = 0; OpenBrowser = -not $NoBrowser }
+$state = @{ Busy = $false; Running = $false; Tick = 0 }
 $address = 'http://localhost:3000'
 $dots = [string][char]0x2026
 
@@ -253,7 +252,7 @@ try {
             Set-Screen "Stopping Open WebUI$dots" 'Your account and conversations are kept.' $true
             Start-Work $stopCode (, $queue)
         }
-        else { $state.OpenBrowser = $true; Start-WebUI }
+        else { Start-WebUI }
     })
     $ui.Password.Add_Click({ Show-PasswordView $true })
     $ui.Cancel.Add_Click({ Show-PasswordView $false })
@@ -273,7 +272,6 @@ try {
                 'running' {
                     $state.Running = $true
                     Set-Screen 'Open WebUI is running' 'You can close this window: Open WebUI keeps running until you stop it.' $false
-                    if ($state.OpenBrowser) { Start-Process $address }
                 }
                 'stopped' { $state.Running = $false; Set-Screen 'Open WebUI is stopped' 'Docker Desktop is still open. Quit it from its icon near the clock to free more memory.' $false }
                 'password-saved' {
