@@ -3,6 +3,8 @@
 # Keep this file in plain ASCII: PowerShell 5.1 misreads accents and symbols in files saved without a BOM.
 
 . (Join-Path $PSScriptRoot 'window.ps1')
+$signal = Get-FirstWindowSignal 'OpenWebUI'
+if (-not $signal) { exit 0 }  # already open: that window comes to the front
 Enable-SharpDisplay
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
@@ -284,6 +286,10 @@ try {
             }
         }
         Update-Rings
+        if ($signal.WaitOne(0)) {
+            if ($window.WindowState -eq 'Minimized') { $window.WindowState = 'Normal' }
+            [void]$window.Activate()
+        }
         foreach ($job in @($jobs)) { if ($job.Handle.IsCompleted) { $job.Shell.Dispose(); $jobs.Remove($job) } }
     })
     if (Test-Path -LiteralPath $logo) {
