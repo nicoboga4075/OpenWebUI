@@ -141,26 +141,40 @@ function Restore-WebUI([string]$Name, [string]$Address, [string]$File, [string]$
 # The options of docker run that make the same container again: the settings given at its creation, not those of its image
 function Get-RunOptions($Info) {
     $options = New-Object System.Collections.ArrayList
-    # Assigned, not wrapped in @(): Windows PowerShell would make an array of the array
-    $imageEnv = docker image inspect --format '{{json .Config.Env}}' $Info.Image | Out-String | ConvertFrom-Json
-    foreach ($pair in @($Info.Config.Env)) { if ($imageEnv -notcontains $pair) { [void]$options.AddRange(@('-e', $pair)) } }
-    if ($Info.HostConfig.PortBindings) {
-        foreach ($port in $Info.HostConfig.PortBindings.PSObject.Properties) {
-            foreach ($binding in @($port.Value)) {
-                $hostSide = if ($binding.HostIp) { "$($binding.HostIp):$($binding.HostPort)" } else { $binding.HostPort }
-                [void]$options.AddRange(@('-p', "${hostSide}:$($port.Name -replace '/tcp$', '')"))
-            }
-        }
-    }
-    foreach ($mount in @($Info.Mounts)) {
-        $from = if ($mount.Type -eq 'volume') { $mount.Name } else { $mount.Source }
-        $mode = if ($mount.RW) { '' } else { ':ro' }
-        [void]$options.AddRange(@('-v', "${from}:$($mount.Destination)$mode"))
-    }
+    Add-EnvOptions $options $Info
+    Add-PortOptions $options $Info.HostConfig.PortBindings
+    Add-MountOptions $options $Info.Mounts
     $policy = $Info.HostConfig.RestartPolicy.Name
     if ($policy -and $policy -ne 'no') { [void]$options.AddRange(@('--restart', $policy)) }
     foreach ($line in @($Info.HostConfig.ExtraHosts)) { if ($line) { [void]$options.AddRange(@('--add-host', $line)) } }
     return , $options.ToArray()
+}
+
+# The variables given at the creation of the container: those that its image does not set already
+function Add-EnvOptions($Options, $Info) {
+    # Assigned, not wrapped in @(): Windows PowerShell would make an array of the array
+    $imageEnv = docker image inspect --format '{{json .Config.Env}}' $Info.Image | Out-String | ConvertFrom-Json
+    foreach ($pair in @($Info.Config.Env)) { if ($imageEnv -notcontains $pair) { [void]$Options.AddRange(@('-e', $pair)) } }
+}
+
+# The ports, with the address they listen on when it was given
+function Add-PortOptions($Options, $Bindings) {
+    if (-not $Bindings) { return }
+    foreach ($port in $Bindings.PSObject.Properties) {
+        foreach ($binding in @($port.Value)) {
+            $hostSide = if ($binding.HostIp) { "$($binding.HostIp):$($binding.HostPort)" } else { $binding.HostPort }
+            [void]$Options.AddRange(@('-p', "${hostSide}:$($port.Name -replace '/tcp$', '')"))
+        }
+    }
+}
+
+# The volumes and folders, read-only when they were
+function Add-MountOptions($Options, $Mounts) {
+    foreach ($mount in @($Mounts)) {
+        $from = if ($mount.Type -eq 'volume') { $mount.Name } else { $mount.Source }
+        $mode = if ($mount.RW) { '' } else { ':ro' }
+        [void]$Options.AddRange(@('-v', "${from}:$($mount.Destination)$mode"))
+    }
 }
 
 # Makes the container again on the image downloaded; the previous one comes back if the new one does not answer
