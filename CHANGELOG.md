@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. Dates are displayed in UTC.
 
+#### v1.1.0
+
+> 16 December 2026
+
+- 🔊 Log the start of the Docker engine as verbose (15 December 2026) [`999101f`](https://github.com/nicoboga4075/OpenWebUI/commit/999101f978cab5db9a8ffa50fe13d80b230d52b7)
+- ✨ Install, update, back up and restore Open WebUI from the window (16 December 2026) [`b26b406`](https://github.com/nicoboga4075/OpenWebUI/commit/b26b4063098ad308b95822ff40fb3dcb762282b1)
+- 🍱 Update the screenshot with the new buttons (16 December 2026) [`c84d5e1`](https://github.com/nicoboga4075/OpenWebUI/commit/c84d5e1db4307902e738c625d8bd8fa2da46fadd)
+- ♻️ Split the options of the update into one function by kind (16 December 2026) [`4cb8801`](https://github.com/nicoboga4075/OpenWebUI/commit/4cb880113e95990ae1001b03db22ec7288247070)
+
 #### v1.0.0
 
 > 13 December 2026

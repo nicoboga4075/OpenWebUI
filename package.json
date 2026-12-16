@@ -1,6 +1,6 @@
 {
   "name": "open-webui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A small Windows window that installs, starts, stops, updates and backs up Open WebUI, the chat interface for AI models, when it runs in a Docker container.",
   "private": true,
   "license": "MIT",
