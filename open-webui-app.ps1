@@ -6,7 +6,7 @@
 param([switch]$Startup, [string]$Container = $env:OPEN_WEBUI_CONTAINER)
 
 # The version of this window, as on its GitHub release
-$appVersion = '1.0.0'
+$appVersion = '1.1.0'
 
 $name = if ($Container) { $Container } else { 'open-webui' }
 $port = if ($env:OPEN_WEBUI_PORT) { [int]$env:OPEN_WEBUI_PORT } else { 3000 }
