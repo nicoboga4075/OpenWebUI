@@ -1,6 +1,6 @@
 # Open WebUI
 
-A small Windows window that starts and stops [Open WebUI](https://openwebui.com), the chat interface for AI models, when it runs in a Docker container. It is written in PowerShell and WPF, with nothing to build.
+A small Windows window that installs, starts, stops, updates and backs up [Open WebUI](https://openwebui.com), the chat interface for AI models, when it runs in a Docker container. It is written in PowerShell and WPF, with nothing to build.
 
 This is a personal project. It is not made or endorsed by Open WebUI.
 
@@ -9,7 +9,13 @@ This is a personal project. It is not made or endorsed by Open WebUI.
 ## What it does
 
 - **Start and stop** Open WebUI. Docker Desktop is started too if it is closed.
+- **Install** Open WebUI when its container does not exist, with the settings of the command below.
 - **Open in browser**, only when you ask for it.
+- **Show details** while it runs: its version, for how long it runs and the memory it uses.
+- **Update** to the newest version. Your data is backed up first and kept; if the new version does not start, the previous one comes back.
+- **Back up** your account, conversations and files to `Documents\Open WebUI backups`, and **restore** one of these backups.
+- **Show logs**: the last 300 lines that Open WebUI wrote, to copy when something goes wrong.
+- **Start with Windows**: a shortcut in the Startup folder starts Open WebUI when you sign in, without the window.
 - **Change password** of your account, with a backup of the database first.
 - **Explain what went wrong** in plain words, with an icon for each kind of problem.
 
@@ -31,7 +37,7 @@ docker run -d --name open-webui -p 127.0.0.1:3000:8080 `
   -v open-webui:/app/backend/data ghcr.io/open-webui/open-webui:main
 ```
 
-Your account and conversations are in the `open-webui` volume, so stopping the container keeps them.
+Your account and conversations are in the `open-webui` volume, so stopping the container keeps them. **Install Open WebUI** in the window runs this same command for you.
 
 ## Run
 
@@ -65,11 +71,19 @@ Use **Change password** in the window while Open WebUI is running. The app:
 
 It works only if there is exactly one account, otherwise it changes nothing. The password must be 8 to 72 characters long.
 
+## Back up and restore
+
+**Back up** writes a file such as `open-webui-20261216-112000.tar.gz`. It holds the database, copied safely even while Open WebUI runs, and the `uploads` and `vector_db` folders. The work is done by `backup.py`, in a temporary container that shares the volume, so nothing is installed on your PC.
+
+**Restore** asks for a file and a confirmation. It checks the file, backs up the current data first (`-before-restore`), stops Open WebUI, puts the data of the file back, then starts it again. An update also makes a backup first (`-before-update`). Delete the old files of the folder when you no longer need them.
+
 ## Files
 
 | File | Role |
 |---|---|
-| `open-webui-app.ps1` | The window |
+| `open-webui-app.ps1` | The window; `-Startup` starts Open WebUI without it |
+| `open-webui-steps.ps1` | The slow steps, run in the background: install, update, back up, restore, details, logs |
+| `backup.py` | Backs up and restores the data, inside a temporary container |
 | `change_password.py` | Changes the password, inside the container |
 | `common.ps1` | Starts Docker Desktop and turns errors into clear sentences |
 | `window.ps1` | Sharp display, single window, status icons |

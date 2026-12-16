@@ -18,8 +18,11 @@ Get-ChildItem *.ps1 | ForEach-Object { $e = $null; [void][Management.Automation.
 ## Architecture
 
 - `open-webui-app.ps1` holds the XAML, then the functions, then the events. `docker` runs in a background runspace (`Start-Work`) and answers through a queue that a timer reads on the window thread.
+- `open-webui-steps.ps1` holds the slow steps. `Start-Step` runs one of them by its name in the background; each step answers with `Send-Message`, and a thrown error becomes an `error` message.
 - `change_password.py` runs inside the container. It backs up the database, then updates the only account.
-- The container name `open-webui` and the address `http://localhost:3000` are set in `open-webui-app.ps1`.
+- `backup.py` runs in a temporary container that shares the data volume, with the image of Open WebUI: `backup`, `check` or `restore`.
+- An update makes the container again with `Get-RunOptions`: the settings given at its creation, read with `docker inspect`. The old container is kept as `<name>-previous` until the new one answers.
+- The container name `open-webui` and the port 3000 are the defaults. `OPEN_WEBUI_CONTAINER` and `OPEN_WEBUI_PORT` choose others, for a test.
 - `Resolve-Problem` in `common.ps1` turns an error into a sentence and a kind. `Get-StatusGlyph` in `window.ps1` gives the icon of each kind.
 
 ## Rules
@@ -38,5 +41,6 @@ Get-ChildItem *.ps1 | ForEach-Object { $e = $null; [void][Management.Automation.
 
 - Start the app, open the browser, stop Open WebUI, then start it again.
 - To test a password change, use a copy of the database with `TARGET_DB`, never the real account.
+- To test install, update, back up and restore, use a test container, never the real one: set `OPEN_WEBUI_CONTAINER=open-webui-test` and `OPEN_WEBUI_PORT=3911`, then remove the container, its volume and its backups.
 - Do it in both versions of PowerShell.
 - Commit messages start with an emoji from [gitmoji.dev](https://gitmoji.dev), then an English sentence in the imperative.
